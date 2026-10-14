@@ -1,38 +1,74 @@
+# Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
+# Resource monitor. C++ version and continuation of bashtop and bpytop
 brew "btop"
+# GNU File, Shell, and Text utilities
 brew "coreutils"
+# Get a file from an HTTP, HTTPS or FTP server
+brew "curl"
 brew "eza"
+# Like neofetch, but much faster because written mostly in C
+brew "fastfetch"
 brew "fd"
 brew "fzf"
+# Distributed revision control system
 brew "git"
+# GNU Privacy Guard (OpenPGP)
 brew "gnupg"
+# Lightweight and flexible command-line JSON processor
 brew "jq"
+# Simple terminal UI for git commands
 brew "lazygit"
+# Polyglot runtime manager (asdf rust clone)
+brew "mise"
+# NCurses Disk Usage
 brew "ncdu"
+# Ambitious Vim-fork focused on extensibility and agility
 brew "neovim"
-brew "ripgrep"
+# Framework for managing multi-language pre-commit hooks
 brew "pre-commit"
+# Search tool like grep and The Silver Searcher
+brew "ripgrep"
+# Cross-shell prompt for astronauts
 brew "starship"
+# Organize software neatly under a single directory tree (e.g. /usr/local)
 brew "stow"
+# Official tldr client written in Rust
 brew "tlrc"
+# Terminal multiplexer
 brew "tmux"
+# Program that allows you to count code, quickly
 brew "tokei"
+# Parser generator tool
 brew "tree-sitter-cli"
+# Extremely fast Python package installer and resolver, written in Rust
 brew "uv"
+# Shell extension to navigate your filesystem faster
 brew "zoxide"
+# Fish shell like syntax highlighting for zsh
 brew "zsh-syntax-highlighting"
+# Automatic tiling window manager similar to xmonad
 cask "amethyst"
+# E-books management software
 cask "calibre"
+# Write, edit, and chat about your code with AI
+cask "cursor"
 cask "font-fira-code-nerd-font"
 cask "font-hack-nerd-font"
 cask "font-symbols-only-nerd-font"
+# Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
+# Free and open-source image editor
 cask "gimp"
+# Media system
 cask "jellyfin"
-cask "jordanbaird-ice"
-cask "jupyter-notebook-viewer"
+# Password manager app
 cask "keepassxc"
+# Knowledge base that works on top of a local folder of plain text Markdown files
 cask "obsidian"
+# Open-source code editor
 cask "visual-studio-code"
+# Photo viewer, image manager, image resiser and more
 cask "xnviewmp"
+# Gecko based web browser
 cask "zen"

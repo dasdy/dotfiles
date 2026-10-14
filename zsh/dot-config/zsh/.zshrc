@@ -52,3 +52,4 @@ done
 command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
 
 source $(brew --prefix)/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+eval "$(mise activate zsh)"

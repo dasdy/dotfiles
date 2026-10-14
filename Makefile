@@ -15,7 +15,7 @@ links-setup:
 
 .PHONY: brew-dump package-dump
 brew-dump:
-	brew bundle dump --file=./brew/Brewfile --all
+	brew bundle dump --file=./brew/Brewfile --force --brews --cask --tap --mas --go --cargo --uv --npm
 
 package-dump:
 	pacman -Qqent > pkglist.txt
