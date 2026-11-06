@@ -22,6 +22,7 @@ return {
         "gotmpl",
         "templ",
         "helm",
+        "odin",
       },
     },
   },

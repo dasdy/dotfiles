@@ -13,8 +13,9 @@ return {
         "dockerfile-language-server",
         -- "flake8",
         "html-lsp",
-        "htmx-lsp",
+        -- "htmx-lsp",
         "json-lsp",
+        "ols", -- odin LSP, also provides odinfmt
         -- "prettier",
         "shellcheck",
         "shfmt",
