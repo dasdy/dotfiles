@@ -48,10 +48,21 @@ Item {
   readonly property string dpmsOnCommand: "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })' || hyprctl dispatch dpms on"
   readonly property string dpmsProbeCommand: "hyprctl monitors -j | jq -r '[.[] | .name + \"=\" + (.dpmsStatus|tostring)] | join(\",\")'"
 
+  // A DPMS transition is not instant. A display that drops its HDMI link when it
+  // powers down makes the compositor remove the output entirely and fall back to
+  // its headless FALLBACK stand-in until the panel comes back. Probing once,
+  // ~200ms after the dispatch, therefore logged whichever side of that race it
+  // happened to catch — which is how "monitors after on: FALLBACK=true" ended up
+  // in the log on wakes that had in fact recovered. Re-probe until the
+  // compositor settles, and re-issue the dispatch if it did not take.
+  readonly property int verifyAttempts: 8
+  readonly property int verifyIntervalMs: 500
+
   property bool stayAwake: false
   property bool stayAwakeStateLoaded: false
   property bool displayOff: false
   property string probeLabel: ""
+  property int verifyRemaining: 0
   property var screensaverWindows: ({})
   property int screensaverWindowCount: 0
 
@@ -65,16 +76,33 @@ Item {
     console.log("dasd display-off " + new Date().toISOString() + " " + event)
   }
 
+  // Dropping a dispatch because the previous one is still in flight is how the
+  // service's idea of the panel state drifts from the hardware's: unblank() has
+  // already cleared displayOff by the time the call is discarded, so nothing
+  // retries and the screen stays black. Queue the request instead.
   function runProcess(process, command) {
-    if (process.running) return
+    if (process.running) {
+      process.pendingCommand = command
+      return
+    }
+    process.pendingCommand = ""
     process.command = ["bash", "-lc", command]
     process.running = true
   }
 
-  function blank() {
+  function drainPending(process) {
+    var next = process.pendingCommand
+    if (!next) return false
+    process.pendingCommand = ""
+    process.command = ["bash", "-lc", next]
+    process.running = true
+    return true
+  }
+
+  function blank(reason) {
     if (root.displayOff) return
     root.displayOff = true
-    logEvent("dpms off after " + root.timeoutSeconds + "s idle")
+    logEvent("dpms off: " + (reason ? reason : "after " + root.timeoutSeconds + "s idle"))
     runProcess(dpmsOffProcess, root.dpmsOffCommand)
   }
 
@@ -87,7 +115,69 @@ Item {
 
   function probeDpms(label) {
     root.probeLabel = label
+    root.verifyRemaining = root.verifyAttempts
+    verifyTimer.stop()
     runProcess(dpmsProbeProcess, root.dpmsProbeCommand)
+  }
+
+  // The compositor's answer is a comma-joined "NAME=true,NAME=false" list.
+  // FALLBACK is Hyprland's headless stand-in, not a panel, so it never counts
+  // towards the state we asked for.
+  function handleProbeResult(line) {
+    var text = String(line).trim()
+    var entries = text.length ? text.split(",") : []
+    var real = 0
+    var agreeing = 0
+    var fallbackOnly = false
+
+    for (var i = 0; i < entries.length; i++) {
+      var pair = String(entries[i]).split("=")
+      var name = String(pair[0] || "")
+      if (!name) continue
+      if (name === "FALLBACK") {
+        fallbackOnly = true
+        continue
+      }
+      real++
+      if ((String(pair[1] || "") === "true") !== root.displayOff) agreeing++
+    }
+
+    // A display that drops its link while powered down leaves no real output at
+    // all. That is the expected resting state after a blank, not a failure.
+    if (root.displayOff && real === 0) {
+      root.logEvent("monitors " + root.probeLabel + ": " + text + " (panels down, output dropped)")
+      root.verifyRemaining = 0
+      return
+    }
+
+    if (real > 0 && agreeing === real) {
+      root.logEvent("monitors " + root.probeLabel + ": " + text)
+      root.verifyRemaining = 0
+      return
+    }
+
+    if (root.verifyRemaining <= 0) {
+      root.logEvent("monitors " + root.probeLabel + " UNSETTLED after "
+        + root.verifyAttempts + " probes: " + text
+        + " (wanted " + (root.displayOff ? "off" : "on") + ")")
+      return
+    }
+
+    root.verifyRemaining--
+
+    // Only re-dispatch when a real panel is present and disagrees. While the
+    // output is still being re-added there is nothing to dispatch at, so just
+    // keep looking.
+    if (real > 0) {
+      root.logEvent("monitors " + root.probeLabel + " disagrees (" + text + "), re-issuing "
+        + (root.displayOff ? "off" : "on"))
+      runProcess(root.displayOff ? dpmsOffProcess : dpmsOnProcess,
+        root.displayOff ? root.dpmsOffCommand : root.dpmsOnCommand)
+    } else if (fallbackOnly) {
+      root.logEvent("monitors " + root.probeLabel + ": FALLBACK only, waiting for output to return")
+    }
+
+    verifyTimer.restart()
   }
 
   function arm() {
@@ -173,7 +263,23 @@ Item {
       var close = eventParts(event, 1)
       var address = String(close[0] || "")
       if (root.screensaverWindows[address]) handleScreensaverWindowClosed(address)
+    } else if (name === "monitoradded") {
+      handleMonitorAdded(String(eventParts(event, 1)[0] || ""))
     }
+  }
+
+  // Some panels drop their HDMI link a few seconds into standby and then
+  // re-assert it. The compositor treats that as a fresh hotplug and powers the
+  // output back on, so the panels are lit while this service still believes
+  // they are off, and it would never arm again. Re-blanking here does not help:
+  // the panel just repeats the cycle every ~17s. So accept the wake, resync, and
+  // let the normal idle path schedule the next blank.
+  function handleMonitorAdded(monitorName) {
+    if (!root.displayOff || !monitorName || monitorName === "FALLBACK") return
+    root.displayOff = false
+    logEvent("monitor " + monitorName + " re-added while blanked; compositor woke it, resyncing")
+    probeDpms("after re-add")
+    Qt.callLater(root.handleIdleChanged)
   }
 
   function applyStayAwake(value) {
@@ -236,33 +342,52 @@ Item {
   // "dpms off" line above to suggest anything had happened. Report the result.
   Process {
     id: dpmsOffProcess
+    property string pendingCommand: ""
     stderr: SplitParser {
       onRead: function(line) { root.logEvent("dpms off stderr: " + String(line).trim()) }
     }
     onExited: function(exitCode) {
       if (exitCode !== 0) root.logEvent("dpms off FAILED: exitCode=" + exitCode)
-      else root.probeDpms("after off")
+      if (root.drainPending(dpmsOffProcess)) return
+      // A verify cycle already in flight drives its own probes; restarting it
+      // here would reset the attempt budget on every re-issued dispatch and
+      // never terminate.
+      if (root.verifyRemaining > 0) return
+      root.probeDpms("after off")
     }
   }
 
   Process {
     id: dpmsOnProcess
+    property string pendingCommand: ""
     stderr: SplitParser {
       onRead: function(line) { root.logEvent("dpms on stderr: " + String(line).trim()) }
     }
     onExited: function(exitCode) {
       if (exitCode !== 0) root.logEvent("dpms on FAILED: exitCode=" + exitCode)
-      else root.probeDpms("after on")
+      if (root.drainPending(dpmsOnProcess)) return
+      if (root.verifyRemaining > 0) return
+      root.probeDpms("after on")
     }
   }
 
-  // Confirms the compositor agrees the panels went down, so the log records
-  // the outcome rather than the intent.
+  // Confirms the compositor agrees the panels reached the state we asked for,
+  // so the log records the outcome rather than the intent — and retries the
+  // dispatch when it does not.
   Process {
     id: dpmsProbeProcess
+    property string pendingCommand: ""
     stdout: SplitParser {
-      onRead: function(line) { root.logEvent("monitors " + root.probeLabel + ": " + String(line).trim()) }
+      onRead: function(line) { root.handleProbeResult(line) }
     }
+    onExited: function() { root.drainPending(dpmsProbeProcess) }
+  }
+
+  Timer {
+    id: verifyTimer
+    interval: root.verifyIntervalMs
+    repeat: false
+    onTriggered: root.runProcess(dpmsProbeProcess, root.dpmsProbeCommand)
   }
 
   Process {
@@ -299,14 +424,24 @@ Item {
         idle: idleMonitor.isIdle,
         armed: countdownTimer.running,
         screensaverWindows: root.screensaverWindowCount,
-        displayOff: root.displayOff
+        displayOff: root.displayOff,
+        verifyRemaining: root.verifyRemaining
       })
     }
 
     function blank(): string {
       root.disarm("ipc")
-      root.blank()
+      root.blank("ipc")
       return "off"
+    }
+
+    // Manual recovery hatch: force the panels back on without waiting for the
+    // compositor to notice input. Useful when a wake has gone wrong, and the
+    // only way to exercise the wake path from a script.
+    function wake(): string {
+      root.displayOff = true
+      root.unblank("ipc")
+      return "on"
     }
   }
 }

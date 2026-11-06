@@ -18,6 +18,8 @@ alias cat='bat -p'
 alias gg=lazygit
 alias t="tmux-sessionizer"
 
+alias tokei-code="tokei . -e node_modules -e '*spec*' -e '*test*' -e '*Test*' -e '.next*' -e '*package*' --sort lines"
+
 lt() {
     eza -alT --git-ignore $EZA_F -I'.git|node_modules|.mypy_cache|.pytest_cache|.venv' --color=always "$@" | less -R
 }
@@ -79,4 +81,15 @@ zsh-show-plugin() {
     else
         vim "${ZSH}/plugins/${1}"
     fi
+}
+
+# pacman: installed packages sorted by own size / direct dep count / total size of all deps (transitive)
+pkgsize() { expac -H M '%m\t%n' | sort -h; }
+pkgdeps() { expac '%n %D' | awk '{print NF-1, $1}' | sort -n; }
+pkgdepsize() {
+    local p
+    for p in $(pacman -Qq); do
+        pactree -u -l "$p" | tail -n +2 | expac '%m' - 2>/dev/null |
+            awk -v p="$p" '{s+=$1} END{printf "%d MiB\t%d deps\t%s\n", s/1048576, NR, p}'
+    done | sort -n
 }

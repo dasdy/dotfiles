@@ -1,19 +1,40 @@
 {
   "bar": {
-    "centerAnchor": "omarchy.clock",
+    "background": "opaque",
     "layout": {
       "center": [
-        {
-          "id": "omarchy.indicators"
-        },
         {
           "format": "dddd, MMMM dd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
-        },
+        }
+      ],
+      "centerBegin": [
         {
-          "id": "omarchy.keyboard-layout"
+          "id": "omarchy.indicators"
+        }
+      ],
+      "centerEnd": [
+        {
+          "id": "omarchy.elsewhen",
+          "cities": [
+            {
+              "name": "Prague",
+              "zone": "Europe/Prague"
+            },
+            {
+              "name": "Kyiv",
+              "zone": "Europe/Kyiv",
+              "lat": 50.45466,
+              "lon": 30.5238,
+              "region": "Kyiv City, UA"
+            },
+            {
+              "name": "London",
+              "zone": "Europe/London"
+            }
+          ]
         },
         {
           "id": "omarchy.weather"
@@ -32,6 +53,7 @@
       ],
       "right": [
         {
+          "hidden": [],
           "id": "omarchy.tray",
           "pinned": [
             "nm-applet",
@@ -39,11 +61,24 @@
             "qBittorrent",
             "chrome_status_icon_1",
             "steam"
-          ],
-          "hidden": []
+          ]
         },
         {
-          "id": "omarchy.agents"
+          "id": "omarchy.keyboard-layout"
+        },
+        {
+          "id": "omarchy.agents",
+          "providers": {
+            "claude": {
+              "enabled": true
+            },
+            "codex": {
+              "enabled": false
+            },
+            "fireworks": {
+              "enabled": true
+            }
+          }
         },
         {
           "id": "omarchy.bluetooth"
@@ -62,13 +97,12 @@
         }
       ]
     },
-    "position": "top",
-    "transparent": false
+    "position": "top"
   },
   "idle": {
+    "displayOff": 900,
     "lock": 86400,
-    "screensaver": 150,
-    "displayOff": 900
+    "screensaver": 150
   },
   "plugins": [
     {
