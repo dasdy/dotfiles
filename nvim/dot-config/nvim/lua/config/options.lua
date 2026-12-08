@@ -64,3 +64,4 @@ vim.g.autoformat = true
 
 -- python: pyrefly for types (ruff handles lint/format)
 vim.g.lazyvim_python_lsp = "pyrefly"
+vim.g.lazyvim_python_ruff = "ruff"
