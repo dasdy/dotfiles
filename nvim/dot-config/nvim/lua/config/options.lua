@@ -61,3 +61,6 @@ vim.g.loaded_python_provider = 0
 
 -- See language-type overrides in autocmds.lua
 vim.g.autoformat = true
+
+-- python: pyrefly for types (ruff handles lint/format)
+vim.g.lazyvim_python_lsp = "pyrefly"

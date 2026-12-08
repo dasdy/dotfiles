@@ -1,13 +1,12 @@
 return {
-  -- add pyright to lspconfig
+  -- pyrefly for python type checking, ruff for lint/format
   {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
-        -- pyright will be automatically installed with mason and loaded with lspconfig
-        pyright = {},
+        pyrefly = {},
         templ = {},
-        ruff_lsp = {},
+        ruff = {},
 
         -- htmx-lsp attaches to ~40 filetypes by default (markdown, mdx, php,
         -- every JS flavour). It also fails to handle the LSP `shutdown` request

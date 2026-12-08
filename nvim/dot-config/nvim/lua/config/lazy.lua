@@ -38,8 +38,7 @@ require("lazy").setup({
 
     -- { import = "lazyvim.plugins.extras.vscode" },
 
-    { import = "lazyvim.plugins.extras.formatting.prettier" },
-    -- { import = "lazyvim.plugins.extras.formatting.black" },
+    { import = "lazyvim.plugins.extras.lang.typescript.oxc" }, -- oxlint + oxfmt
 
     -- import/override with your plugins
     { import = "plugins" },

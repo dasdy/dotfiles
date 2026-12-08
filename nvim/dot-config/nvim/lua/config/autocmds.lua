@@ -21,5 +21,5 @@ end
 -- set_autoformat({ "lua" }, true)
 -- set_autoformat({ "go" }, true)
 
--- Black is not everywhere, can be annoying in some codebases
+-- Formatter is not everywhere, can be annoying in some codebases
 set_autoformat({ "python" }, false)
